@@ -27,6 +27,10 @@
     <title>Masood Khan | Data Analyst</title>
   </head>
   <body>
+    <!-- Lets Netlify detect the contact form, which React renders later -->
+    <form name="contact" data-netlify="true" netlify-honeypot="bot-field" hidden>
+      <input name="bot-field" /><input type="email" name="email" /><input name="name" /><input name="subject" /><textarea name="message"></textarea>
+    </form>
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="root"></div>
     <!--

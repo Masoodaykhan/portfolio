@@ -1,8 +1,6 @@
 import React from "react";
 import styled from "styled-components";
 import { useRef } from "react";
-import emailjs from "@emailjs/browser";
-import { Snackbar } from "@mui/material";
 import { Bio } from "../../data/constants";
 
 const Container = styled.div`
@@ -145,24 +143,42 @@ const ContactButton = styled.input`
   font-weight: 600;
 `;
 
+const Honeypot = styled.p`
+  display: none;
+`;
+
+const FormStatus = styled.p`
+  font-size: 16px;
+  line-height: 1.5;
+  color: ${({ theme }) => theme.text_primary};
+`;
+
+const FORM_NAME = "contact";
+
 const Contact = () => {
-  //hooks
-  const [open, setOpen] = React.useState(false);
+  const [status, setStatus] = React.useState("idle");
   const form = useRef();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    emailjs.sendForm('service_iby03nr', 'template_iu8vijp', form.current, 'sJGbZ68cgYYjyEf0l')
-      .then(() => {
-        setOpen(true);
-        form.current.reset();
-      }, (error) => {
-        console.log(error.text);
+    if (status === "sending") return;
+    setStatus("sending");
+    try {
+      const response = await fetch("/", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams(new FormData(form.current)).toString(),
       });
+      if (!response.ok) throw new Error(`Form returned ${response.status}`);
+      form.current.reset();
+      setStatus("sent");
+    } catch (error) {
+      setStatus("failed");
+    }
   };
 
   return (
-    <Container>
+    <Container id="contact">
       <Wrapper>
         <Title>Contact</Title>
         <Desc>
@@ -173,21 +189,26 @@ const Contact = () => {
           <a href={`mailto:${Bio.email}`}>{Bio.email}</a>
           <a href={Bio.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
         </ContactLinks>
-        <ContactForm ref={form} onSubmit={handleSubmit}>
+        <ContactForm ref={form} name={FORM_NAME} method="POST" onSubmit={handleSubmit}>
+          <input type="hidden" name="form-name" value={FORM_NAME} />
+          <Honeypot>
+            <label>Leave this empty: <input name="bot-field" tabIndex="-1" autoComplete="off" /></label>
+          </Honeypot>
           <ContactTitle>Email Me 🚀</ContactTitle>
-          <ContactInput placeholder="Your Email" name="from_email" />
-          <ContactInput placeholder="Your Name" name="from_name" />
-          <ContactInput placeholder="Subject" name="subject" />
-          <ContactInputMessage placeholder="Message" rows="4" name="message" />
-          <ContactButton type="submit" value="Send" />
+          <ContactInput type="email" name="email" placeholder="Your Email" aria-label="Your email" autoComplete="email" required />
+          <ContactInput name="name" placeholder="Your Name" aria-label="Your name" autoComplete="name" required />
+          <ContactInput name="subject" placeholder="Subject" aria-label="Subject" required />
+          <ContactInputMessage name="message" placeholder="Message" aria-label="Message" rows="4" required />
+          <ContactButton type="submit" value={status === "sending" ? "Sending..." : "Send"} disabled={status === "sending"} />
+          <div role="status">
+            {status === "sent" && <FormStatus>Thanks, your message has been sent. I'll reply by email.</FormStatus>}
+            {status === "failed" && (
+              <FormStatus>
+                Your message didn't send. Please email me at <a href={`mailto:${Bio.email}`} style={{ color: "inherit" }}>{Bio.email}</a>.
+              </FormStatus>
+            )}
+          </div>
         </ContactForm>
-        <Snackbar
-          open={open}
-          autoHideDuration={6000}
-          onClose={() => setOpen(false)}
-          message="Email sent successfully!"
-          severity="success"
-        />
       </Wrapper>
     </Container>
   );
